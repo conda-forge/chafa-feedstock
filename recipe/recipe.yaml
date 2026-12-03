@@ -40,7 +40,6 @@ requirements:
     - if: osx
       then:
         - gdk-pixbuf
-        - libintl-devel
   run: []
   # Chafa has C API
   run_exports:
