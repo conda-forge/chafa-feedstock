@@ -22,8 +22,6 @@ glib:
 - '2'
 libavif:
 - '1'
-libintl_devel:
-- '1'
 libjpeg_turbo:
 - '3'
 libjxl:
