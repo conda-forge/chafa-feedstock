@@ -2,7 +2,7 @@ context:
   name: Chafa
   version: "1.18.3"
   sha256: fb995ef21dce6c73dd0dd454ba3e0f7fac08e053ea16060a2e5ce69a3746ee27
-  build_number: 2
+  build_number: 3
 
 package:
   name: ${{ name|lower }}
@@ -41,7 +41,6 @@ requirements:
     - if: osx
       then:
         - gdk-pixbuf
-        - libintl-devel
   run: []
   # Chafa has C API
   run_exports:
