@@ -11,6 +11,9 @@ package:
 source:
   url: https://github.com/hpjansson/${{ name|lower }}/releases/download/${{ version }}/chafa-${{ version }}.tar.xz
   sha256: ${{ sha256 }}
+  patches:
+    - win32-temp-file.patch
+    - win32-cpu-features.patch
 
 build:
   number: ${{ build_number }}
@@ -49,6 +52,13 @@ requirements:
 tests:
   - script:
       - chafa --version
+  - if: win
+    then:
+      script:
+        - >-
+          powershell -NoProfile -Command "$name = [char]0x732B + '.png'; [IO.File]::WriteAllBytes($name, [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')); try { & chafa $name; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } } finally { Remove-Item -LiteralPath $name -ErrorAction SilentlyContinue }"
+        - >-
+          powershell -NoProfile -Command "$dirs = @([Environment]::GetFolderPath('LocalApplicationData'), [IO.Path]::GetTempPath(), $env:XDG_CACHE_HOME) | Where-Object { $_ -and (Test-Path $_) }; $before = @($dirs | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'chafa-*' -File -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName }); $w = 1025; $h = 1024; $n = $w * $h; $b = New-Object byte[] (14 + 4 * $n + 8); $hdr = [byte[]](0x71,0x6F,0x69,0x66,0x00,0x00,0x04,0x01,0x00,0x00,0x04,0x00,0x03,0x00); [Array]::Copy($hdr, 0, $b, 0, 14); for ($i = 14; $i -lt 14 + 4 * $n; $i += 4) { $b[$i] = 0xFE; $b[$i + 1] = 0x80 }; $b[$b.Length - 1] = 1; [IO.File]::WriteAllBytes('big.qoi', $b); try { cmd /c 'chafa - < big.qoi'; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } } finally { Remove-Item -LiteralPath 'big.qoi' -ErrorAction SilentlyContinue }; $after = @($dirs | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'chafa-*' -File -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName }); $new = @($after | Where-Object { $before -notcontains $_ }); if ($new.Count -gt 0) { Write-Error ('Leftover cache files: ' + ($new -join ', ')); exit 1 }"
 
 about:
   homepage: https://hpjansson.org/chafa

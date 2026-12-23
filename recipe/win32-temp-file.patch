@@ -1,0 +1,19 @@
+--- a/tools/chafa/chicle-file-mapping.c
++++ b/tools/chafa/chicle-file-mapping.c
+@@ -281,13 +281,17 @@ open_temp_file_in_path (const gchar *base_path)
+                                   get_random_u64 ());
+ 
+     /* Create the file and unlink it, so it goes away when we exit */
++#ifdef G_OS_WIN32
++    fd = g_open (cache_path, O_CREAT | O_RDWR | O_BINARY | _O_TEMPORARY, S_IRUSR | S_IWUSR);
++#else
+     fd = g_open (cache_path, O_CREAT | O_RDWR | O_BINARY, S_IRUSR | S_IWUSR);
+     if (fd >= 0)
+     {
+         /* You can't unlink an open file on MS Windows, so this will fail there */
+         g_unlink (cache_path);
+     }
++#endif
+ 
+     g_free (cache_path);
+ 

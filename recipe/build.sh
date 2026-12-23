@@ -77,34 +77,23 @@ typedef ptrdiff_t ssize_t;
 EOF
     cp unistd.h tools/chafa/unistd.h
 
-    # Supply an empty manifest object to satisfy the tools/chafa Makefile target
-    clang.exe -c -x c /dev/null -o tools/chafa/manifest.o
-
-    # Neutralize GCC CPU detection builtins absent in clang-cl
-    sed -i 's/__builtin_cpu_init[[:space:]]*()/((void)0)/g' \
-        chafa/chafa-features.c \
-        chafa/internal/smolscale/smolscale.c
-
-    sed -i 's/__builtin_cpu_supports[[:space:]]*([^)]*)/(0)/g' \
-        chafa/chafa-features.c \
-        chafa/internal/smolscale/smolscale.c
-
     # Windows native pkgconf requires semicolon (;) path separation
     export PKG_CONFIG_PATH="$(cygpath -m "$PREFIX/lib/pkgconfig");$(cygpath -m "$PREFIX/share/pkgconfig")"
-    export WINDRES="llvm-windres"
+    if [[ "${target_platform:-}" == "win-arm64" ]]; then
+        export WINDRES="llvm-windres --preprocessor-arg=--target=aarch64-pc-windows-msvc"
+    else
+        export WINDRES="llvm-windres --preprocessor-arg=--target=x86_64-pc-windows-msvc"
+    fi
     export LDFLAGS="${LDFLAGS} -L$(cygpath -m "$PREFIX/lib") -loldnames"
 
     # Force discovery and linking of libavif
     export AVIF_CFLAGS="-I$(cygpath -m "$PREFIX/include")"
     export AVIF_LIBS="-L$(cygpath -m "$PREFIX/lib") -lavif"
 
-    # Wrap make to apply patch_libtool after configure and maintain manifest.o
+    # Wrap make to apply patch_libtool after configure
     make() {
         if [ -f libtool ]; then
             patch_libtool
-        fi
-        if [ -f tools/chafa/Makefile ]; then
-            touch tools/chafa/manifest.o
         fi
         command make "$@"
     }
