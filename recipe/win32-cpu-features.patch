@@ -1,0 +1,110 @@
+--- a/chafa/chafa-features.c
++++ b/chafa/chafa-features.c
+@@ -22,6 +22,10 @@
+ 
+ #include "chafa.h"
+ #include "internal/chafa-private.h"
++
++#if defined(_WIN32) && (defined(_M_X64) || defined(_M_IX86) || defined(__x86_64__) || defined(__i386__))
++# include <intrin.h>
++#endif
+ 
+ /**
+  * SECTION:chafa-features
+@@ -95,6 +99,49 @@ init_features (void)
+     if (__builtin_cpu_supports ("avx2"))
+         have_avx2 = TRUE;
+ # endif
++#elif defined(_WIN32) && (defined(_M_X64) || defined(_M_IX86) || defined(__x86_64__) || defined(__i386__))
++    {
++        int regs [4] = { 0, 0, 0, 0 };
++        int max_leaf;
++
++        __cpuid (regs, 0);
++        max_leaf = regs [0];
++
++        if (max_leaf >= 1)
++        {
++            int ecx1, edx1;
++
++            __cpuid (regs, 1);
++            ecx1 = regs [2];
++            edx1 = regs [3];
++
++# ifdef HAVE_MMX_INTRINSICS
++            if (edx1 & (1 << 23))
++                have_mmx = TRUE;
++# endif
++
++# ifdef HAVE_SSE41_INTRINSICS
++            if (ecx1 & (1 << 19))
++                have_sse41 = TRUE;
++# endif
++
++# ifdef HAVE_POPCNT_INTRINSICS
++            if ((ecx1 & (1 << 20)) && (ecx1 & (1 << 23)))
++                have_popcnt = TRUE;
++# endif
++
++# ifdef HAVE_AVX2_INTRINSICS
++            /* Check OSXSAVE (ECX bit 27), AVX (ECX bit 28), OS XMM+YMM state, and AVX2 (leaf 7 EBX bit 5) */
++            if (max_leaf >= 7
++                && (ecx1 & (1 << 27))
++                && (ecx1 & (1 << 28))
++                && ((_xgetbv (0) & 0x6ULL) == 0x6ULL))
++            {
++                __cpuidex (regs, 7, 0);
++                if (regs [1] & (1 << 5))
++                    have_avx2 = TRUE;
++            }
++# endif
++        }
++    }
+ #endif
+ }
+ 
+--- a/chafa/internal/smolscale/smolscale.c
++++ b/chafa/internal/smolscale/smolscale.c
+@@ -7,6 +7,10 @@
+ #include <string.h> /* memset */
+ #include <limits.h>
+ #include "smolscale-private.h"
++
++#if defined(_WIN32) && (defined(_M_X64) || defined(_M_IX86) || defined(__x86_64__) || defined(__i386__))
++# include <intrin.h>
++#endif
+ 
+ /* ----------------------- *
+  * Misc. conversion tables *
+@@ -657,12 +661,32 @@ have_avx2 (void)
+ static SmolBool
+ have_avx2 (void)
+ {
++#if defined(_WIN32) && (defined(_M_X64) || defined(_M_IX86) || defined(__x86_64__) || defined(__i386__))
++    int regs [4] = { 0, 0, 0, 0 };
++
++    __cpuid (regs, 0);
++    if (regs [0] >= 7)
++    {
++        int ecx1;
++
++        __cpuid (regs, 1);
++        ecx1 = regs [2];
++        if ((ecx1 & (1 << 27))
++            && (ecx1 & (1 << 28))
++            && ((_xgetbv (0) & 0x6ULL) == 0x6ULL))
++        {
++            __cpuidex (regs, 7, 0);
++            if (regs [1] & (1 << 5))
++                return TRUE;
++        }
++    }
++#else
+     __builtin_cpu_init ();
+ 
+     if (__builtin_cpu_supports ("avx2"))
+         return TRUE;
++#endif
+ 
+     return FALSE;
+ }
